@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KitchenFlow — Live Queue</title>
+  <style>
+    :root { --bg:#101113; --panel:#191b1f; --panel-2:#22252b; --line:#30343b; --text:#f5f4f0; --muted:#91969f; --orange:#ff6b35; --red:#ff5252; --gold:#f6c453; --green:#65d49b; --yellow:#ffdc6a; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; }
+    button { font:inherit; touch-action:manipulation; }
+    .app { height:100vh; display:grid; grid-template-columns:216px minmax(0,1fr); grid-template-rows:minmax(0,1fr) 92px; }
+    aside { grid-row:1 / 3; background:#15171a; border-right:1px solid var(--line); padding:27px 16px; display:flex; flex-direction:column; }
+    .brand { display:flex; align-items:center; gap:10px; margin:0 8px 36px; font-weight:800; letter-spacing:.3px; }
+    .brand-mark { width:30px; height:30px; display:grid; place-items:center; border-radius:9px; background:var(--orange); color:#18130f; font-size:18px; }
+    .eyebrow { color:var(--muted); font-size:11px; font-weight:800; letter-spacing:1.35px; text-transform:uppercase; margin:0 8px 12px; }
+    .filters { display:grid; gap:8px; }
+    .filter { border:0; border-radius:11px; min-height:57px; padding:0 12px; background:transparent; color:#c6c9ce; display:flex; align-items:center; justify-content:space-between; text-align:left; font-size:15px; font-weight:650; }
+    .filter.active { background:var(--orange); color:white; box-shadow:0 7px 22px #ff6b3533; }
+    .badge { min-width:28px; padding:4px 8px; border-radius:20px; text-align:center; background:#2b2f35; color:#d9dde2; font-size:12px; font-variant-numeric:tabular-nums; }
+    .filter.active .badge { background:#ffffff2e; color:white; }
+    .connection { margin-top:auto; padding:14px 8px; border-top:1px solid var(--line); color:var(--muted); display:flex; align-items:center; gap:8px; font-size:12px; }
+    .dot { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 0 4px #65d49b18; }
+    main { padding:28px 30px 22px; min-width:0; overflow:hidden; display:flex; flex-direction:column; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+    h1 { margin:0; font-size:26px; line-height:1; letter-spacing:-.7px; }
+    .sub { margin:7px 0 0; color:var(--muted); font-size:13px; }
+    .live { display:flex; gap:9px; align-items:center; border:1px solid var(--line); border-radius:20px; padding:8px 12px; color:#c5c9ce; font-size:12px; font-weight:700; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(285px,1fr)); grid-auto-rows:minmax(340px,1fr); gap:16px; overflow-y:auto; padding-right:3px; scrollbar-width:none; }
+    .grid::-webkit-scrollbar { display:none; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; display:flex; flex-direction:column; min-width:0; animation:enter .35s ease-out; }
+    .card.delayed { border-color:#ff525270; box-shadow:inset 0 3px 0 var(--red); }
+    .card.vip { border-color:#f6c45370; box-shadow:inset 0 3px 0 var(--gold); }
+    .card.ready { opacity:.72; background:#17231e; border-color:#4ba87d66; }
+    @keyframes enter { from { transform:translateY(10px); opacity:0; } to { transform:none; opacity:1; } }
+    .card-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:15px; }
+    .status { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:11px; font-weight:800; letter-spacing:.9px; text-transform:uppercase; }
+    .status i { width:7px; height:7px; background:var(--orange); border-radius:50%; } .ready .status i { background:var(--green); }
+    .table { text-align:right; font-size:34px; font-weight:850; line-height:.85; letter-spacing:-1.5px; font-variant-numeric:tabular-nums; }
+    .table small { display:block; color:var(--muted); font-size:9px; letter-spacing:1px; margin-bottom:5px; font-weight:800; }
+    .vip .table { color:var(--gold); } .delayed .table { color:var(--red); }
+    .timer { display:flex; justify-content:space-between; align-items:center; background:var(--panel-2); border-radius:10px; padding:9px 11px; margin-bottom:14px; color:#c7cbd1; font-size:12px; }
+    .timer strong { color:var(--orange); font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:16px; } .timer.overdue strong { color:var(--red); }
+    .items { list-style:none; padding:0; margin:0; display:grid; gap:12px; overflow:auto; }
+    .item { display:grid; grid-template-columns:29px 1fr; gap:8px; font-size:14px; line-height:1.15; }
+    .qty { color:var(--orange); font-weight:850; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    .item-name { font-weight:700; }.pills { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }.pill { color:#b9bec6; background:#2d3036; border-radius:4px; padding:3px 6px; font-size:10px; }
+    .instruction { margin-top:14px; padding:9px 10px; border-radius:8px; background:#ffdc6a16; border:1px solid #ffdc6a48; color:var(--yellow); font-size:11px; line-height:1.3; font-weight:650; }
+    .instruction b { display:block; font-size:9px; letter-spacing:.9px; margin-bottom:3px; }
+    .ready-btn { margin-top:auto; min-height:51px; width:100%; border:0; border-radius:10px; background:var(--orange); color:white; font-size:15px; font-weight:850; letter-spacing:.15px; } .ready-btn:active { transform:scale(.98); background:#e85a27; } .ready .ready-btn { background:#2d9c6b; }
+    footer { grid-column:2; border-top:1px solid var(--line); background:#15171a; padding:0 30px; display:grid; grid-template-columns:repeat(4,1fr); align-items:center; gap:24px; }
+    .metric { border-left:1px solid var(--line); padding-left:20px; }.metric:first-child { border-left:0; padding-left:0; }.metric label { color:var(--muted); display:block; font-size:10px; letter-spacing:1px; text-transform:uppercase; font-weight:750; margin-bottom:7px; }.metric b { color:var(--orange); font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:22px; letter-spacing:-.8px; }.metric .item-value { color:var(--text); font-family:inherit; font-size:17px; }
+    @media (max-width:800px) { .app { grid-template-columns:152px minmax(0,1fr); grid-template-rows:minmax(0,1fr) 82px; } aside { padding:20px 10px; }.brand { margin-left:4px; font-size:13px; }.filter { font-size:13px; } main { padding:20px 17px; } footer { padding:0 16px; gap:10px; }.metric { padding-left:10px; }.metric b { font-size:16px; }.metric .item-value { font-size:13px; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand"><span class="brand-mark">⌁</span> KitchenFlow</div>
+      <p class="eyebrow">Order filters</p>
+      <nav class="filters" id="filters"></nav>
+      <div class="connection"><span class="dot"></span> Live queue connected</div>
+    </aside>
+    <main>
+      <header class="topbar"><div><h1 id="title">All Orders</h1><p class="sub" id="subtitle">Live kitchen queue · updated just now</p></div><div class="live"><span class="dot"></span> LIVE</div></header>
+      <section class="grid" id="orderGrid" aria-live="polite"></section>
+    </main>
+    <footer>
+      <div class="metric"><label>Total Orders Today</label><b id="totalOrders">86</b></div>
+      <div class="metric"><label>Current Queue Length</label><b id="queueLength">0</b></div>
+      <div class="metric"><label>Average Prep Time</label><b id="avgPrep">12.4 min</b></div>
+      <div class="metric"><label>Top Item Sold</label><b class="item-value">Classic Burger</b></div>
+    </footer>
+  </div>
+  <script>
+    const now = Date.now();
+    const orders = [
+      {id:1042, table:'12', status:'preparing', age:7, prep:14, items:[['2','Classic Burger',['Medium','No onions']],['1','Truffle Fries',['Extra parmesan']]], note:'Allergy: no sesame seeds'},
+      {id:1043, table:'07', status:'preparing', age:18, prep:15, items:[['1','Spicy Chicken Bowl',['Extra hot']],['2','Iced Tea',[]]], note:'Serve mains together'},
+      {id:1044, table:'21', status:'preparing', age:5, prep:12, vip:true, items:[['1','Salmon Teriyaki',['Sauce on side']],['1','Miso Soup',[]]], note:'VIP guest — manager request'},
+      {id:1045, table:'03', status:'ready', age:13, prep:12, items:[['2','Margherita Pizza',['Gluten free base']],['1','Garden Salad',[]]], note:''},
+      {id:1046, table:'16', status:'preparing', age:9, prep:16, items:[['3','Classic Burger',['Well done']],['1','Crispy Wings',['BBQ dip']]], note:'Extra napkins please'},
+      {id:1047, table:'09', status:'served', age:21, prep:15, items:[['1','Pasta Primavera',['No garlic']],['1','Sparkling Water',[]]], note:''}
+    ];
+    let active = 'all'; let total = 86;
+    const filterDefs = [['all','All'],['preparing','Preparing'],['ready','Ready'],['served','Served']];
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    function count(key) { return key==='all' ? orders.length : orders.filter(o=>o.status===key).length; }
+    function render() {
+      document.getElementById('filters').innerHTML = filterDefs.map(([key,label]) => `<button class="filter ${active===key?'active':''}" onclick="setFilter('${key}')"><span>${label}</span><span class="badge">${count(key)}</span></button>`).join('');
+      document.getElementById('title').textContent = filterDefs.find(x=>x[0]===active)[1] + ' Orders';
+      const shown = active==='all' ? orders : orders.filter(o=>o.status===active);
+      document.getElementById('orderGrid').innerHTML = shown.map(o => {
+        const isLate = o.age >= o.prep && o.status==='preparing'; const classes = `${isLate?'delayed ':''}${o.vip?'vip ':''}${o.status==='ready'?'ready':''}`;
+        return `<article class="card ${classes}"><div class="card-top"><div class="status"><i></i>${o.status}</div><div class="table"><small>TABLE</small>${esc(o.table)}</div></div><div class="timer ${isLate?'overdue':''}"><span>PREP TIMER</span><strong data-order="${o.id}">${String(o.age).padStart(2,'0')}:00</strong></div><ul class="items">${o.items.map(([q,name,pills])=>`<li class="item"><span class="qty">${q}×</span><div><span class="item-name">${esc(name)}</span>${pills.length?`<div class="pills">${pills.map(p=>`<span class="pill">${esc(p)}</span>`).join('')}</div>`:''}</div></li>`).join('')}</ul>${o.note?`<div class="instruction"><b>SPECIAL INSTRUCTIONS</b>${esc(o.note)}</div>`:''}<button class="ready-btn" onclick="markReady(${o.id})">${o.status==='ready'?'✓ Ready for service':'Mark Ready'}</button></article>`;
+      }).join('');
+      document.getElementById('queueLength').textContent = orders.filter(o=>o.status==='preparing').length;
+      document.getElementById('totalOrders').textContent = total;
+    }
+    window.setFilter = f => { active=f; render(); };
+    window.markReady = id => { const o=orders.find(x=>x.id===id); if (o.status==='preparing') { o.status='ready'; render(); } };
+    // Set window.KDS_WS_URL before this script loads to connect a real order feed.
+    // Expected event: { type: 'new-order', order: { id, table, status, age, prep, items, note, vip } }
+    function playChime() {
+      try { const AudioCtx = window.AudioContext || window.webkitAudioContext; const ctx = new AudioCtx(); [660,880].forEach((hz,index) => { const osc=ctx.createOscillator(), gain=ctx.createGain(); osc.frequency.value=hz; gain.gain.setValueAtTime(.06,ctx.currentTime+index*.12); gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+index*.12+.16); osc.connect(gain).connect(ctx.destination); osc.start(ctx.currentTime+index*.12); osc.stop(ctx.currentTime+index*.12+.18); }); } catch (_) { /* Audio can be blocked until the first tap; order display still updates. */ }
+    }
+    function addIncomingOrder(order) { if (!order || !order.id || orders.some(o=>o.id===order.id)) return; orders.unshift({...order, status:order.status || 'preparing', age:Number(order.age || 0)}); total++; playChime(); render(); }
+    function connectLiveQueue() {
+      if (!window.KDS_WS_URL || !('WebSocket' in window)) return;
+      try { const socket = new WebSocket(window.KDS_WS_URL); socket.addEventListener('message', event => { try { const payload=JSON.parse(event.data); if (payload.type==='new-order') addIncomingOrder(payload.order); } catch (_) {} }); socket.addEventListener('close', () => setTimeout(connectLiveQueue, 3000)); } catch (_) { setTimeout(connectLiveQueue, 5000); }
+    }
+    setInterval(() => { orders.forEach(o=>{ if(o.status==='preparing') o.age++; }); document.querySelectorAll('[data-order]').forEach(el=>{ const o=orders.find(x=>x.id==el.dataset.order); el.textContent=String(o.age).padStart(2,'0')+':00'; }); document.getElementById('avgPrep').textContent = (12.1 + (orders.filter(o=>o.status==='preparing').length*.1)).toFixed(1)+' min'; }, 60000);
+    render(); connectLiveQueue();
+  </script>
+</body>
+</html>
